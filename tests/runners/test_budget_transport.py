@@ -782,3 +782,51 @@ def test_task_budgets_set_the_prompt_request_and_checkpoint(tmp_path, monkeypatc
     (tmp_path / "checkpoint.json").unlink()
     with pytest.raises(RuntimeError, match="exceeds the runner's context limit 50000"):
         model_runner.run_model_from_args(args)
+
+
+@pytest.mark.parametrize(
+    ("budget", "match"),
+    [
+        ("max_tokens", "an unlimited output cap needs --max-model-len to clip it"),
+        ("max_turns", "unlimited turns need --max-model-len to end the run"),
+    ],
+)
+def test_runner_refuses_unlimited_budgets_without_a_context_limit(
+    tmp_path, monkeypatch, budget, match
+):
+    # This runner cannot leave the context to the endpoint, so it needs a limit to clip to.
+    taskset = tmp_path / "tasks.jsonl"
+    row = {
+        "task_id": "fixture",
+        "target_smiles": "CCO",
+        "system_prompt": "Plan syntheses.",
+        "question": "Make CCO.",
+        "prompt_fingerprint": PROMPT_FINGERPRINT,
+        budget: "inf",
+    }
+    taskset.write_text(json.dumps(row) + "\n")
+    db.init_db(tmp_path / "empty.sqlite")
+    parser = argparse.ArgumentParser()
+    model_runner.add_arguments(parser)
+    args = parser.parse_args(
+        [
+            "--model",
+            "fixture",
+            "--api-mode",
+            "chat",
+            "--taskset",
+            str(taskset),
+            "--db",
+            str(tmp_path / "empty.sqlite"),
+            "--trace",
+            str(tmp_path / "trace.jsonl"),
+        ]
+    )
+    monkeypatch.setattr(model_runner, "resolve_api_key", lambda *args, **kwargs: "fixture-key")
+    monkeypatch.setattr(db, "validate_model_run_database", lambda *args, **kwargs: None)
+    requests = []
+    monkeypatch.setattr(model_runner, "chat_completion", lambda **kwargs: requests.append(kwargs))
+
+    with pytest.raises(RuntimeError, match=f"Task 'fixture': {match}"):
+        model_runner.run_model_from_args(args)
+    assert requests == []

@@ -39,10 +39,12 @@ class FakeTransport:
         self.turns = turns
         self.requests: list[list[dict[str, Any]]] = []
         self.tool_choices: list[Any] = []
+        self.max_output_tokens: list[int | None] = []
 
     async def complete(self, messages, *, tools, tool_choice, max_output_tokens=None):
         self.requests.append([dict(message) for message in messages])
         self.tool_choices.append(tool_choice)
+        self.max_output_tokens.append(max_output_tokens)
         turn = self.turns.pop(0)
         if isinstance(turn, Exception):
             raise turn
@@ -548,6 +550,26 @@ def test_without_progress_feedback_an_output_limit_ends_the_rollout():
     assert result.reason == "max_tokens" and result.partial
     assert len(transport.requests) == 1
     assert not result.state.policy.output_limit_recovery_used
+
+
+def test_unknown_context_leaves_unlimited_output_and_turns_to_the_endpoint():
+    # No cap is sent. A cut-off may be the endpoint's own output cap, so it gets the usual
+    # recovery; once the context is full, the endpoint's refusal ends the rollout.
+    search = tool_turn("search_building_blocks", {"query": "CCO"})
+    truncated = AssistantTurn({"content": "Partial answer"}, finish_reason="length")
+    refusal = ControlledTermination("context_window_exceeded", "maximum context length exceeded")
+    transport = FakeTransport([search, truncated, refusal])
+    result = _run_shared_rollout(
+        transport,
+        FakeTools([{"results": []}]),
+        rollout_config=config(max_turns=None, max_tokens=None),
+        budget_provider=lambda *_: ContextBudgetSnapshot(None, 5000, None),
+    )
+
+    assert transport.max_output_tokens == [None, None, None]
+    assert result.state.policy.output_limit_recovery_used
+    assert result.partial
+    assert result.reason == result.termination_kind == "context_window_exceeded"
 
 
 def test_truncated_tool_batch_is_not_executed_and_keeps_reasoning_boundary():

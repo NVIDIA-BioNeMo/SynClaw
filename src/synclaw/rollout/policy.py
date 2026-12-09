@@ -105,7 +105,8 @@ class RolloutPolicyConfig:
     # None: no turn cap. Zero tool calls: no tool-call cap.
     max_turns: int | None = DEFAULT_MAX_TURNS
     max_tool_calls: int = DEFAULT_MAX_TOOL_CALLS
-    # None: no cap of its own; each response is clipped only to the context left.
+    # None: no cap of its own; each response is clipped only to the context left, or with no
+    # known context limit, left to the endpoint.
     max_tokens: int | None = DEFAULT_MAX_TOKENS
     max_model_len: int | None = None
     # False keeps the context limit enforced but out of the prompt and feedback.
@@ -125,10 +126,6 @@ class RolloutPolicyConfig:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "stop_condition", parse_stop_condition(self.stop_condition))
-        if self.max_tokens is None and self.max_model_len is None:
-            raise ValueError("An unlimited output cap needs a known context limit to clip it")
-        if self.max_turns is None and self.max_model_len is None:
-            raise ValueError("Unlimited turns need a known context limit to end the rollout")
         if (
             self.max_low_similarity_submissions is not None
             and self.max_low_similarity_submissions < 1
@@ -199,7 +196,10 @@ def task_budget_config(task: dict[str, Any], config: RolloutPolicyConfig) -> Rol
     Missing or null fields keep the runner's value. A task may lower the runner's
     context limit but not raise it, since the runner's limit is what the server allows.
     An ``"inf"`` budget is unlimited and left out of the prompt, except the context,
-    which stays enforced at the runner's limit but is no longer stated.
+    which stays enforced at the runner's limit, if it has one, but is no longer stated.
+    With no known context limit, unlimited output and turns leave the context to the
+    endpoint: the transport must end the rollout on the endpoint's context refusal by
+    raising ``ControlledTermination("context_window_exceeded")``.
     """
 
     overrides: dict[str, Any] = dict(task_budget_overrides(task))
