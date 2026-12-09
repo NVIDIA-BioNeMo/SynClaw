@@ -452,6 +452,10 @@ reminders; the limits and their enforcement are unchanged.
 - With a known context limit, each response's output cap is the smaller of `--max-tokens` and the
   estimated context left, less a safety margin. If nothing fits, the run ends as
   `context_window_exceeded` with its best accepted pathway; history is never truncated.
+- This runner needs `--max-model-len` for an unlimited output cap or unlimited turns. A transport
+  whose endpoint manages its own context, such as the NeMo Gym agent, may leave the limit unknown:
+  no output cap is sent, and the endpoint's context refusal or cut-off ends the run as
+  `context_window_exceeded`.
 - A response cut off by the output limit gets one recovery attempt per run. A second ends the run.
 - Once a valid pathway is accepted, the model may end the run with `<FINISH>` if it cannot improve
   the route. The run keeps the best accepted pathway, and validation is not bypassed.

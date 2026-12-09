@@ -376,6 +376,17 @@ def run_model_from_args(args: argparse.Namespace) -> dict[str, Any]:
         policy_config = policy.task_budget_config(task, policy_config)
     except ValueError as exc:
         raise RuntimeError(f"Task {task['task_id']!r}: {exc}") from exc
+    # This runner always sends an output cap and does not end a run on a provider's context
+    # refusal, so unlimited budgets rely on clipping to a known context limit.
+    if policy_config.max_model_len is None:
+        if policy_config.max_tokens is None:
+            raise RuntimeError(
+                f"Task {task['task_id']!r}: an unlimited output cap needs --max-model-len to clip it"
+            )
+        if policy_config.max_turns is None:
+            raise RuntimeError(
+                f"Task {task['task_id']!r}: unlimited turns need --max-model-len to end the run"
+            )
     if resume_checkpoint_path is not None and resume_checkpoint_path.exists():
         state = _restored_run_state(resume_checkpoint_path, args, task, policy_config, trace_path)
         checkpoint_path = resume_checkpoint_path

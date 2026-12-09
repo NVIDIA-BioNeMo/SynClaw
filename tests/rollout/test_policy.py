@@ -380,9 +380,6 @@ def test_task_context_may_lower_but_not_raise_the_runner_limit() -> None:
             "leaves no room for output",
         ),  # Nothing left after the margin.
         ({"budget_feedback": "false"}, 131072, "must be true or false"),
-        # Unlimited turns or output need a context limit to end or clip the rollout.
-        ({"max_tokens": "inf"}, None, "needs a known context limit"),
-        ({"max_turns": "inf"}, None, "Unlimited turns need a known context limit"),
     ],
 )
 def test_invalid_task_budgets_are_refused(
@@ -390,6 +387,16 @@ def test_invalid_task_budgets_are_refused(
 ) -> None:
     with pytest.raises(ValueError, match=match):
         task_budget_config(task, RolloutPolicyConfig(max_model_len=runner_context))
+
+
+def test_unlimited_budgets_with_an_unknown_context_are_left_to_the_endpoint() -> None:
+    config = task_budget_config(
+        {"max_turns": "inf", "max_tokens": "inf", "max_model_len": "inf"}, RolloutPolicyConfig()
+    )
+
+    assert (config.max_turns, config.max_tokens, config.max_model_len) == (None, None, None)
+    assert config.stated_max_model_len is None
+    assert config.context_safety_margin_tokens == 0
 
 
 def test_turn_warning_is_progress_feedback_but_final_turn_notices_are_not() -> None:
