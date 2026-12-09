@@ -320,6 +320,24 @@ output records how the matrix was built.
 
 A matrix outlives the templates it was built from, so rebuild it after the template catalog changes.
 
+### Decorating targets for the analogue case
+
+Every generated target is reachable, so a strong model usually reproduces it exactly and rarely
+has to fall back to a close analogue. `decorate-targets` makes a harder set after the fact: it
+applies one small edit the templates do not make (aromatic C-H to C-F, C-Cl or C-CH3, N- or
+O-methylation, a halogen swap, or a methyl on a free CH2) to each target in a targets file.
+
+```bash
+uv run synclaw decorate-targets --input artifacts/targets/targets.tsv \
+  --output artifacts/targets/targets_decorated.txt --fraction 0.3 --mw-max 900
+```
+
+The output is one decorated target per line, ready for `make-taskset`. Targets that are not drawn
+or have no applicable edit are dropped, or written unchanged with `--keep-undecorated`.
+`<output>.decorations.tsv` records each decorated target's parent, edit and Tanimoto similarity.
+This does not prove a decorated target is unreachable, since a template or building block may
+still produce it. Run rollouts over the set and keep the targets the model fails to match exactly.
+
 ### Feeding targets into `make-taskset`
 
 `make-taskset` reads one SMILES per line, so generate with `--no-pathway`:

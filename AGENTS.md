@@ -13,7 +13,7 @@ entry point is `src/synclaw/cli.py`, which stays at the package root alongside
 | `synclaw/rollout/` | `loop`, `policy`, `prompts`, `budget` — the agent loop |
 | `synclaw/runners/` | `model_runner` (hosted models), `mcp_server` |
 | `synclaw/evaluation/` | `evaluate`, `results` |
-| `synclaw/tasks/` | `datasets`, `emolecules`, `matrix`, `public_data`, `targets` |
+| `synclaw/tasks/` | `datasets`, `decorate`, `emolecules`, `matrix`, `public_data`, `targets` |
 | `synclaw/paths.py`, `synclaw/providers.py`, `synclaw/token_usage.py` | cross-cutting leaves |
 
 Provider presets (API style, endpoints, credential variables) live in
