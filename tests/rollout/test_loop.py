@@ -553,24 +553,23 @@ def test_without_progress_feedback_an_output_limit_ends_the_rollout():
 
 
 def test_unknown_context_leaves_unlimited_output_and_turns_to_the_endpoint():
-    # The endpoint fills its own context: no cap is sent, and its cut-off ends the rollout.
+    # No cap is sent. A cut-off may be the endpoint's own output cap, so it gets the usual
+    # recovery; once the context is full, the endpoint's refusal ends the rollout.
     search = tool_turn("search_building_blocks", {"query": "CCO"})
     truncated = AssistantTurn({"content": "Partial answer"}, finish_reason="length")
-    transport = FakeTransport([search, truncated])
+    refusal = ControlledTermination("context_window_exceeded", "maximum context length exceeded")
+    transport = FakeTransport([search, truncated, refusal])
     result = _run_shared_rollout(
         transport,
         FakeTools([{"results": []}]),
-        rollout_config=config(max_turns=None, max_tokens=None, budget_feedback=False),
+        rollout_config=config(max_turns=None, max_tokens=None),
         budget_provider=lambda *_: ContextBudgetSnapshot(None, 5000, None),
     )
 
-    assert transport.max_output_tokens == [None, None]
+    assert transport.max_output_tokens == [None, None, None]
+    assert result.state.policy.output_limit_recovery_used
     assert result.partial
     assert result.reason == result.termination_kind == "context_window_exceeded"
-    assert (
-        result.state.events[-1]["payload"]["message"]
-        == "The response reached the endpoint's context limit."
-    )
 
 
 def test_truncated_tool_batch_is_not_executed_and_keeps_reasoning_boundary():

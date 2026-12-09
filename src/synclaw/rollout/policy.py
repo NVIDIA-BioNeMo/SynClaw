@@ -197,8 +197,9 @@ def task_budget_config(task: dict[str, Any], config: RolloutPolicyConfig) -> Rol
     context limit but not raise it, since the runner's limit is what the server allows.
     An ``"inf"`` budget is unlimited and left out of the prompt, except the context,
     which stays enforced at the runner's limit, if it has one, but is no longer stated.
-    With no known context limit, unlimited output and turns leave the endpoint to end
-    the rollout when its context fills.
+    With no known context limit, unlimited output and turns leave the context to the
+    endpoint: the transport must end the rollout on the endpoint's context refusal by
+    raising ``ControlledTermination("context_window_exceeded")``.
     """
 
     overrides: dict[str, Any] = dict(task_budget_overrides(task))

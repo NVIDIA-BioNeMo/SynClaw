@@ -458,19 +458,14 @@ async def run_rollout(
                 await record(None, turn_index + 1)
                 continue
             cap = request_budget.max_output_tokens
-            if config.max_tokens is None or (cap is not None and cap < config.max_tokens):
-                # The cap had been clipped to the context left, or there was no cap but the
-                # endpoint's own context limit, so the context ran out.
+            if cap is not None and (config.max_tokens is None or cap < config.max_tokens):
+                # The cap had been clipped to the context left, so the context ran out.
                 partial, termination_kind, reason = (
                     True,
                     "context_window_exceeded",
                     "context_window_exceeded",
                 )
-                termination_message = (
-                    f"The response reached the {cap}-token output cap that the remaining context allowed."
-                    if cap is not None
-                    else "The response reached the endpoint's context limit."
-                )
+                termination_message = f"The response reached the {cap}-token output cap that the remaining context allowed."
             else:
                 partial, termination_kind, reason = True, "max_tokens", "max_tokens"
                 termination_message = (
