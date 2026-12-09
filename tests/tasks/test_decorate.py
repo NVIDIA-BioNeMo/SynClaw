@@ -101,3 +101,16 @@ def test_unknown_edit_and_bad_fraction_are_rejected(tmp_path: Path) -> None:
         decorate_targets(source, tmp_path / "o.tsv", edits=["nope"])
     with pytest.raises(ValueError, match="fraction"):
         decorate_targets(source, tmp_path / "o.tsv", fraction=1.5)
+
+
+def test_header_and_unparseable_lines_are_skipped_not_written(tmp_path: Path) -> None:
+    source = tmp_path / "targets.tsv"
+    source.write_text("SMILES\n" + "\n".join(TARGETS) + "\nnot-a-molecule\n\n")
+    output = tmp_path / "o.tsv"
+    summary = decorate_targets(source, output, fraction=0.0, keep_undecorated=True)
+    assert summary["input_targets"] == len(TARGETS)
+    assert summary["unparseable_skipped"] == 1  # the header is not counted, the junk line is
+    assert output.read_text().splitlines() == TARGETS
+    headerless = tmp_path / "plain.tsv"
+    headerless.write_text("\n".join(TARGETS) + "\n")
+    assert decorate_targets(headerless, tmp_path / "p.tsv", seed=1)["decorated"] == 3

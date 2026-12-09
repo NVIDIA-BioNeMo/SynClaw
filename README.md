@@ -332,7 +332,7 @@ uv run synclaw decorate-targets --input artifacts/targets/targets.tsv \
   --output artifacts/targets/targets_decorated.txt --fraction 0.3 --mw-max 900
 ```
 
-The output is one decorated target per line, ready for `make-taskset`. Targets that are not drawn
+The input may carry a `SMILES` header; lines that do not parse are skipped and counted. The output is one decorated target per line, ready for `make-taskset`. Targets that are not drawn
 or have no applicable edit are dropped, or written unchanged with `--keep-undecorated`.
 `<output>.decorations.tsv` records each decorated target's parent, edit and Tanimoto similarity.
 This does not prove a decorated target is unreachable, since a template or building block may

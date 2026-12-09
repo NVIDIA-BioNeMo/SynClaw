@@ -122,7 +122,9 @@ def decorate_targets(
     `output` has one target per line, so it can go straight to `make-taskset`. A row is
     decorated with probability `fraction`. A row that is not drawn, or has no applicable edit,
     is dropped unless `keep_undecorated` is set, in which case the parent is written as is. The
-    sidecar lists `target`, `parent`, `edit` and `tanimoto` for each decorated row only.
+    sidecar lists `target`, `parent`, `edit` and `tanimoto` for each decorated row only. The input
+    may start with a `SMILES` header line; it and any other unparseable line are skipped and
+    counted as `unparseable_skipped`.
     """
     unknown = sorted(set(edits) - set(EDIT_SMARTS))
     if unknown:
@@ -134,11 +136,17 @@ def decorate_targets(
     if exclude:
         with open(exclude) as handle:
             avoid = {line.split("\t", 1)[0].strip() for line in handle if line.strip()}
-    parents = [
-        line.split("\t", 1)[0].strip()
-        for line in Path(input_path).read_text().splitlines()
-        if line.strip()
-    ]
+    from rdkit import Chem, RDLogger
+
+    RDLogger.DisableLog("rdApp.*")
+    rows = [line.split("\t", 1)[0].strip() for line in Path(input_path).read_text().splitlines()]
+    rows = [row for row in rows if row]
+    if rows and rows[0].upper() == "SMILES":  # the optional header `read_smiles_file` also skips
+        rows = rows[1:]
+    # A line that is not a molecule is never written out, even with `keep_undecorated`: it could
+    # only become a bogus task downstream.
+    parents = [row for row in rows if Chem.MolFromSmiles(row) is not None]
+    unparseable = len(rows) - len(parents)
     avoid |= set(parents)  # a decorated target must not collide with an undecorated one
 
     rng = random.Random(seed)
@@ -183,6 +191,7 @@ def decorate_targets(
         "output": str(output),
         "sidecar": str(sidecar),
         "input_targets": len(parents),
+        "unparseable_skipped": unparseable,
         "decorated": decorated,
         "undecorated": undecorated,
         "unscoreable_dropped": unscoreable,
