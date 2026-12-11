@@ -22,6 +22,7 @@ from synclaw.rollout import policy
 from synclaw.rollout.loop import call_local_tool
 from synclaw.runners import model_runner
 from synclaw.tasks.datasets import generate_llm_taskset, parse_budget_set
+from synclaw.tasks.decorate import DEFAULT_MAX_NUM_ATOMS, EDIT_SMARTS, decorate_targets
 from synclaw.tasks.emolecules import ARCHIVE_KINDS, prepare_emolecules_building_blocks
 from synclaw.tasks.matrix import ATOM_MAP_POLICIES, DEFAULT_CHUNK_SIZE, build_matrix_directory
 from synclaw.tasks.public_data import (
@@ -208,6 +209,39 @@ def build_parser() -> argparse.ArgumentParser:
     targets.add_argument("--pool-cache-max", type=int, default=DEFAULT_POOL_CACHE_MAX)
     targets.add_argument("--max-attempts-per-target", type=int, default=50)
     targets.set_defaults(func=_cmd_generate_targets)
+
+    decorate = sub.add_parser(
+        "decorate-targets",
+        help="Apply one small off-template edit to each target of a targets file, post hoc",
+    )
+    decorate.add_argument(
+        "--input", required=True, help="Targets TSV; only the first column is read"
+    )
+    decorate.add_argument(
+        "--output", required=True, help="Destination: one decorated target per line"
+    )
+    decorate.add_argument("--seed", type=int, default=0)
+    decorate.add_argument(
+        "--fraction", type=float, default=1.0, help="Share of targets to decorate"
+    )
+    decorate.add_argument(
+        "--edits",
+        default=",".join(EDIT_SMARTS),
+        help="Comma-separated edits to draw from; default is all of them",
+    )
+    decorate.add_argument("--max-num-atoms", type=int, default=DEFAULT_MAX_NUM_ATOMS)
+    decorate.add_argument("--mw-max", type=float)
+    decorate.add_argument("--allow-unscoreable", action="store_true")
+    decorate.add_argument(
+        "--keep-undecorated",
+        action="store_true",
+        help="Write targets that are not decorated unchanged instead of dropping them",
+    )
+    decorate.add_argument(
+        "--exclude",
+        help="TSV/txt whose first column lists SMILES a decorated target must not equal",
+    )
+    decorate.set_defaults(func=_cmd_decorate_targets)
 
     build_matrix = sub.add_parser(
         "build-matrix",
@@ -580,6 +614,21 @@ def _cmd_generate_targets(args: argparse.Namespace) -> dict[str, Any]:
         max_attempts_per_target=args.max_attempts_per_target,
     )
     return generate_targets(args.matrix_dir, args.output, options)
+
+
+def _cmd_decorate_targets(args: argparse.Namespace) -> dict[str, Any]:
+    return decorate_targets(
+        args.input,
+        args.output,
+        seed=args.seed,
+        fraction=args.fraction,
+        edits=[name.strip() for name in args.edits.split(",") if name.strip()],
+        max_num_atoms=args.max_num_atoms,
+        mw_max=args.mw_max,
+        require_scoreable=not args.allow_unscoreable,
+        keep_undecorated=args.keep_undecorated,
+        exclude=args.exclude,
+    )
 
 
 def _cmd_run_model(args: argparse.Namespace) -> dict[str, Any]:
